@@ -1,0 +1,73 @@
+name: Compilar app iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar la app web para que funcione sin conexión
+        run: |
+          set -e
+          W=ios/Ascenso/web
+          mkdir -p "$W" && cp index.html "$W/"
+          cd "$W"
+          # KaTeX local
+          npm pack katex@0.16.9 --silent && tar xzf katex-0.16.9.tgz && mkdir -p katex
+          cp package/dist/katex.min.css package/dist/katex.min.js package/dist/contrib/auto-render.min.js katex/
+          cp -R package/dist/fonts katex/fonts && rm -rf package *.tgz
+          # Fuente Lexend local
+          npm pack @fontsource/lexend --silent && tar xzf fontsource-lexend-*.tgz && mkdir -p lexend
+          cat package/latin-400.css package/latin-600.css package/latin-800.css > lexend/lexend.css
+          cp -R package/files lexend/files && rm -rf package *.tgz
+          # Enlaces de la página hacia los archivos locales
+          python3 - <<'PY'
+          import re
+          p='index.html'; h=open(p).read()
+          h=re.sub(r'<link rel="preconnect"[^>]*>\s*','',h)
+          h=re.sub(r'<link href="https://fonts.googleapis.com[^>]*>','<link rel="stylesheet" href="lexend/lexend.css">',h)
+          h=h.replace('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css','katex/katex.min.css')
+          h=h.replace('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js','katex/katex.min.js')
+          h=h.replace('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js','katex/auto-render.min.js')
+          h=re.sub(r'<link rel="manifest"[^>]*>\s*','',h)
+          assert 'cdnjs' not in h and 'googleapis' not in h
+          open(p,'w').write(h)
+          PY
+          ls -R | head -40
+
+      - name: Generar el proyecto de Xcode
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Compilar (sin firmar)
+        run: |
+          cd ios
+          xcodebuild -project Ascenso.xcodeproj -scheme Ascenso -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -30
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Ascenso.app Payload/
+          zip -qr ../Ascenso.ipa Payload
+          ls -la ../Ascenso.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ascenso-ipa
+          path: Ascenso.ipa
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: Ascenso para iPhone (versión ${{ github.run_number }})
+          body: Descarga Ascenso.ipa e instálala con Sideloadly.
+          files: Ascenso.ipa
