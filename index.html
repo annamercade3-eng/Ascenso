@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ascenso Matemático</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ascenso">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1320" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: juego de arcade con alma de cuaderno: euforia en cada acierto, rigor en cada explicación
+   IDEA: un cuaderno de papel cuadriculado convertido en un camino de ascenso, de la tabla de multiplicar al doctorado
+   PICTURE: el camino de 10 mundos serpenteando por la cuadrícula; la partida a pantalla completa con combo y confeti
+   COLOUR and TYPE: papel #f5f7fc con cuadrícula azul, tinta #14213d, coral #ff5a36 de acento, amarillo #ffc93c de premio; Lexend
+   LAYOUT: barra de estado arriba (nivel, XP, racha, meta diaria), camino en el centro, partida como capa encima */
+:root{color-scheme:light dark;--bg:light-dark(#f5f7fc,#0e1320);--grid:light-dark(#dde4f3,#1a2236);--ink:light-dark(#14213d,#e9eefb);--mut:light-dark(#5a6684,#9aa6c4);--card:light-dark(#ffffff,#161d2e);--line:light-dark(#d3dbec,#2a3450);--hot:#ff5a36;--gold:#ffc93c;--ok:#1fb57a;--bad:#e5384f;--lock:light-dark(#c4cbdb,#3a4462)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding-bottom:env(safe-area-inset-bottom);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;padding-top:env(safe-area-inset-top);z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:2px solid var(--line)}
+.top .in{max-width:1000px;margin:auto;display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap}
+.lvl{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--hot);color:#fff;font-weight:800;font-size:20px;box-shadow:0 4px 0 #c73d1f;flex:none}
+.xpw{flex:1 1 180px}
+.xpw b{font-size:14px}.xpw small{color:var(--mut);font-size:13px;margin-left:6px}
+.bar{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--hot));border-radius:9px;transition:width .6s cubic-bezier(.2,1.4,.4,1)}
+.chip{display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px;padding:6px 12px;border-radius:12px;background:var(--card);border:2px solid var(--line);white-space:nowrap}
+.chip svg{width:22px;height:22px}
+.ring{position:relative;width:44px;height:44px;flex:none}
+.ring svg{width:44px;height:44px;transform:rotate(-90deg)}
+.ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:800}
+.snd{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center}
+</style>
+<header class="top"><div class="in">
+  <div class="lvl" id="lvl">1</div>
+  <div class="xpw"><b id="rank">Aprendiz</b><small id="xptxt">0 / 100 XP</small><div class="bar"><i id="xpbar"></i></div></div>
+  <div class="chip" title="Racha de días"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-7 1-10z" fill="#ff5a36"/><path d="M12 12c1 2 2.5 2.5 2.5 4.5a2.5 2.5 0 0 1-5 0c0-1.5 1.5-2.5 2.5-4.5z" fill="#ffc93c"/></svg><span id="streak">0</span></div>
+  <div class="ring" title="Meta diaria: 60 XP"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="goal" cx="22" cy="22" r="18" fill="none" stroke="var(--ok)" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1" style="transition:stroke-dashoffset .6s"/></svg><span id="goaltxt">0</span></div>
+  <button class="snd" id="snd" aria-label="Sonido"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="wave" d="M16 8c2 2 2 6 0 8M18.5 5.5c3.5 3.5 3.5 9.5 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+</div></header>
+
+<style>
+.hero{max-width:1000px;margin:auto;padding:28px 16px 6px}
+.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:800}
+.hero p{margin:0;color:var(--mut);max-width:62ch}
+.quick{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{border:0;border-radius:14px;padding:12px 20px;font-weight:800;font-size:16px;min-height:48px;background:var(--hot);color:#fff;box-shadow:0 5px 0 #c73d1f;transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c73d1f}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:0 5px 0 var(--line)}
+</style>
+<section class="hero">
+  <h1>De la tabla del 7 a una tesis doctoral, un mundo cada vez</h1>
+  <p>Diez mundos, sesiones de 8 preguntas, combos que multiplican tu XP y una explicación rigurosa tras cada respuesta. Si ya dominas un nivel, pulsa un mundo bloqueado y haz el examen de salto: con 7 de 8 lo desbloqueas.</p>
+  <div class="quick"><button class="btn" id="cont">Continuar mi ascenso</button><button class="btn alt" id="rapid">Gimnasio mental</button></div>
+</section>
+
+<style>
+.sec{max-width:1000px;margin:auto;padding:26px 16px 0;scroll-margin-top:80px}
+.sec h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 4px}
+.sec>p{margin:0 0 16px;color:var(--mut);max-width:64ch}
+.drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
+.dr{text-align:left;border:2px solid var(--line);border-bottom:6px solid var(--c);background:var(--card);border-radius:18px;padding:14px 16px;min-height:118px;display:flex;flex-direction:column;gap:4px;transition:transform .08s}
+.dr:active{transform:translateY(3px)}
+.dr b{font-size:17px;line-height:1.2}
+.dr small{color:var(--mut);font-size:13px;line-height:1.35}
+.dr .rec{margin-top:auto;font-weight:800;font-size:14px;color:var(--c)}
+.dr.big{grid-column:1/-1;background:var(--c);color:#fff;border-color:var(--c);border-bottom-color:color-mix(in srgb,var(--c) 60%,#000)}
+.dr.big small,.dr.big .rec{color:#fff}
+</style>
+<section class="sec" id="gym">
+  <h2>Gimnasio mental</h2>
+  <p>Sprints de 60 segundos. Escribe el resultado y, si es correcto, pasa solo a la siguiente: sin botones, sin pausas. La dificultad sube cada 5 aciertos seguidos y baja si fallas, para que siempre estés en tu límite.</p>
+  <div class="drills" id="drills"></div>
+</section>
+
+<style>
+.gy{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.gy.on{display:flex}
+.gq{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 16px;max-width:560px;width:100%;margin:0 auto}
+.gq .tag{margin-bottom:6px}
+.gq .q{font-size:clamp(40px,12vw,64px);font-weight:800;line-height:1.05;white-space:nowrap}
+.gq .q sup{font-size:.55em}
+.disp{margin-top:14px;min-width:200px;min-height:68px;border-radius:18px;border:3px solid var(--line);background:var(--card);font-size:44px;font-weight:800;padding:2px 20px;display:grid;place-items:center;transition:border-color .15s,background .15s}
+.disp.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+.disp.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card));animation:shake .3s}
+.gtip{color:var(--mut);font-size:14px;margin-top:10px;min-height:22px;max-width:44ch}
+.lv{display:flex;gap:4px;justify-content:center;margin-top:8px}.lv i{width:22px;height:6px;border-radius:3px;background:var(--line)}.lv i.on{background:var(--hot)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px 14px;max-width:460px;width:100%;margin:0 auto}
+.pad button{height:clamp(52px,8.5vh,68px);border-radius:16px;border:2px solid var(--line);border-bottom-width:5px;background:var(--card);font-size:26px;font-weight:600;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pad button:active{transform:translateY(3px);border-bottom-width:2px}
+.pad .fn{font-size:17px;color:var(--mut)}
+.gend{flex:1;overflow-y:auto;text-align:center;padding:20px 16px 30px;max-width:640px;margin:0 auto;width:100%}
+.gend h2{font-size:clamp(56px,16vw,96px);margin:4px 0 0;line-height:1}
+.fails{text-align:left;margin:0 auto 20px;max-width:360px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 16px}
+.fails div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.fails div:last-child{border:0}
+</style>
+<div class="gy" id="gy">
+  <div class="qh"><button class="x" id="gquit" aria-label="Salir">×</button><div class="prog"><i id="gtime" style="background:var(--hot)"></i></div><div class="combo" id="gscore">0</div></div>
+  <div id="gbody" style="display:flex;flex-direction:column;flex:1"></div>
+</div>
+
+<section class="sec"><h2>Camino al doctorado</h2><p>Teoría con explicaciones. Cada mundo desbloquea el siguiente.</p></section>
+
+<style>
+.path{max-width:640px;margin:10px auto 60px;padding:10px 16px;position:relative}
+.node{display:flex;align-items:center;gap:16px;margin:0 0 26px;position:relative}
+.node:nth-child(4n+2){margin-left:18%}.node:nth-child(4n+3){margin-left:32%}.node:nth-child(4n+4){margin-left:18%}
+.orb{flex:none;width:84px;height:84px;border-radius:50%;border:0;display:grid;place-items:center;font-weight:800;font-size:28px;color:#fff;background:var(--c);box-shadow:0 7px 0 color-mix(in srgb,var(--c) 65%,#000),inset 0 -8px 0 rgba(0,0,0,.12),inset 0 6px 0 rgba(255,255,255,.25);transition:transform .1s}
+.orb:hover{transform:translateY(-3px) scale(1.04)}
+.orb:active{transform:translateY(5px)}
+.node.locked .orb{--c:var(--lock)}
+.node.next .orb{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 7px 0 color-mix(in srgb,var(--c) 65%,#000),0 0 0 12px color-mix(in srgb,var(--c) 25%,transparent)}}
+.meta b{display:block;font-size:17px;line-height:1.2}
+.meta small{color:var(--mut);font-size:13px;display:block}
+.stars{display:flex;gap:2px;margin-top:3px}
+.stars svg{width:18px;height:18px}
+@media(max-width:600px){.node:nth-child(n){margin-left:0}.node:nth-child(even){margin-left:14%}.orb{width:70px;height:70px;font-size:24px}}
+</style>
+<main class="path" id="path"></main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
+.ov.on{display:flex}
+.qh{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;max-width:760px;width:100%;margin:0 auto}
+.x{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:22px;line-height:1;flex:none}
+.prog{flex:1;height:14px;border-radius:9px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.combo{font-weight:800;color:var(--hot);min-width:64px;text-align:right;white-space:nowrap}
+.combo.pop{animation:pop .35s}
+@keyframes pop{40%{transform:scale(1.5)}}
+.qb{max-width:760px;width:100%;margin:0 auto;padding:10px 16px calc(160px + env(safe-area-inset-bottom))}
+.tag{font-size:13px;color:var(--mut);font-weight:600}
+.qt{font-size:clamp(20px,3vw,26px);font-weight:600;line-height:1.35;margin:6px 0 20px}
+.opts{display:grid;gap:12px}
+.op{text-align:left;border:2px solid var(--line);border-bottom-width:5px;background:var(--card);border-radius:16px;padding:14px 16px;font-size:17px;min-height:56px;display:flex;gap:12px;align-items:center;transition:transform .08s}
+.op:hover:not(:disabled){border-color:var(--hot)}
+.op:active:not(:disabled){transform:translateY(3px)}
+.op kbd{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font:600 13px Lexend;color:var(--mut)}
+.op.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.op.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card));animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s;z-index:22}
+.fb.on{transform:none}
+.fb .in{max-width:760px;margin:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.fb.good{background:color-mix(in srgb,var(--ok) 20%,var(--bg));border-top:3px solid var(--ok)}
+.fb.bad{background:color-mix(in srgb,var(--bad) 16%,var(--bg));border-top:3px solid var(--bad)}
+.fb .tx{flex:1 1 300px}
+.fb h3{margin:0;font-size:20px}
+.fb p{margin:2px 0 0;font-size:15px}
+.gain{position:fixed;font-weight:800;font-size:26px;color:var(--gold);pointer-events:none;z-index:30;text-shadow:0 2px 0 #b8860b;animation:rise 1s forwards}
+@keyframes rise{to{transform:translateY(-70px);opacity:0}}
+.end{text-align:center;padding-top:30px}
+.end h2{font-size:clamp(32px,6vw,52px);margin:10px 0 4px;line-height:1.05}
+.bigstars{display:flex;justify-content:center;gap:10px;margin:18px 0}
+.bigstars svg{width:64px;height:64px;animation:pop .5s backwards}
+.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0 26px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 18px;min-width:120px}
+.stat b{display:block;font-size:28px}.stat small{color:var(--mut)}
+.toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-160%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:40;transition:transform .35s cubic-bezier(.2,1.4,.4,1);text-align:center;max-width:90vw}
+.toast.on{transform:translate(-50%,0)}
+canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35}
+.katex{font-size:1.05em}
+</style>
+<div class="ov" id="ov">
+  <div class="qh"><button class="x" id="quit" aria-label="Salir">×</button><div class="prog"><i id="prog"></i></div><div class="combo" id="combo"></div></div>
+  <div class="qb" id="qb"></div>
+</div>
+<div class="fb" id="fb"><div class="in"><div class="tx"><h3 id="fbh"></h3><p id="fbp"></p></div><button class="btn" id="next">Siguiente</button></div></div>
+<div class="toast" id="toast"></div>
+<canvas id="fx"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const near=(n,k=4)=>{const s=new Set([n]);let t=0;while(s.size<k&&t<50){t++;const d=R(1,Math.max(3,Math.round(Math.abs(n)*.15)));s.add(n+(Math.random()<.5?-d:d))}return [...s].slice(1)};
+const Q=(q,ok,bad,ex)=>{ok=String(ok);let b=[...new Set(bad.map(String))].filter(x=>x!==ok);if(b.length<3&&!isNaN(+ok))for(const v of near(+ok,6))if(b.length<3&&!b.includes(String(v)))b.push(String(v));return{q,ok,bad:b,ex}};
+
+/* ---------- Generadores ---------- */
+const gArit=[
+ ()=>{const a=R(12,99),b=R(3,12);return Q(`¿Cuánto es $${a}\\times${b}$?`,a*b,near(a*b),`Descompón: $${a}\\times${b}=${Math.floor(a/10)*10}\\times${b}+${a%10}\\times${b}=${a*b}$.`)},
+ ()=>{const a=R(2,9),b=R(2,9);if(a===b)return gArit[1]();const n=a+b,d=a*b,g=gcd(n,d);return Q(`¿Cuánto es $\\frac{1}{${a}}+\\frac{1}{${b}}$?`,`$\\frac{${n/g}}{${d/g}}$`,[`$\\frac{2}{${a+b}}$`,`$\\frac{1}{${a+b}}$`,`$\\frac{2}{${d}}$`],`Denominador común $${d}$: $\\frac{${b}}{${d}}+\\frac{${a}}{${d}}=\\frac{${n}}{${d}}${g>1?`=\\frac{${n/g}}{${d/g}}`:''}$. Sumar denominadores es el error clásico.`)},
+ ()=>{const p=[5,10,15,20,25,30,40,75][R(0,7)],n=R(2,40)*20;return Q(`¿Cuál es el $${p}\\%$ de $${n}$?`,p*n/100,near(p*n/100),`$${p}\\%=\\frac{${p}}{100}$, así que $\\frac{${p}\\cdot${n}}{100}=${p*n/100}$.`)},
+ ()=>{const b=R(2,5),e=b===2?R(5,10):R(3,4);return Q(`¿Cuánto es $${b}^{${e}}$?`,b**e,[b*e,b**(e-1),b**e+b],`Multiplica $${b}$ por sí mismo $${e}$ veces: $${b}^{${e}}=${b**e}$ (no es $${b}\\times${e}$).`)},
+ ()=>{const a=R(2,9),b=R(2,9),c=R(2,9);return Q(`¿Cuánto es $${a}+${b}\\times${c}$?`,a+b*c,[(a+b)*c,a*b+c,a+b+c],`La multiplicación va antes que la suma: $${b}\\times${c}=${b*c}$ y luego $${a}+${b*c}=${a+b*c}$.`)}
+];
+const gAlg=[
+ ()=>{const x=R(-9,9),a=R(2,9),b=R(-15,15),c=a*x+b;return Q(`Resuelve $${a}x${b<0?b:'+'+b}=${c}$`,`$x=${x}$`,near(x,4).map(v=>`$x=${v}$`),`Pasa $${b}$ al otro lado: $${a}x=${c-b}$, divide entre $${a}$: $x=${x}$.`)},
+ ()=>{const r=R(1,6),s=R(1,7);if(r===s)return gAlg[1]();return Q(`Soluciones de $x^2-${r+s}x+${r*s}=0$`,`$x=${Math.min(r,s)},\\ x=${Math.max(r,s)}$`,[`$x=${-r},\\ x=${-s}$`,`$x=1,\\ x=${r*s}$`,`$x=${r+s},\\ x=0$`],`Busca dos números con suma $${r+s}$ y producto $${r*s}$: $(x-${r})(x-${s})=0$ (fórmulas de Vieta).`)},
+ ()=>{const a=R(1,9);return Q(`Desarrolla $(x+${a})^2$`,`$x^2+${2*a}x+${a*a}$`,[`$x^2+${a*a}$`,`$x^2+${a}x+${a*a}$`,`$x^2+${2*a}x+${2*a}$`],`$(x+a)^2=x^2+2ax+a^2$. El término cruzado $2ax$ es el que se olvida.`)},
+ ()=>{const x=R(1,12),y=R(1,12);return Q(`Si $x+y=${x+y}$ y $x-y=${x-y}$, ¿cuánto vale $x$?`,x,near(x),`Suma ambas ecuaciones: $2x=${2*x}$, luego $x=${x}$.`)},
+ ()=>{const a=R(2,5),m=R(2,4),n=R(2,5);return Q(`Simplifica $\\frac{${a}^{${m+n}}}{${a}^{${n}}}$`,`$${a}^{${m}}$`,[`$${a}^{${(m+n)*n}}$`,`$1^{${m}}$`,`$${a}^{${m+2*n}}$`],`Al dividir potencias de igual base se restan exponentes: $${m+n}-${n}=${m}$.`)}
+];
+const gFun=[
+ ()=>{const k=R(2,10);return Q(`¿Cuánto es $\\log_2 ${2**k}$?`,k,near(k),`$2^{${k}}=${2**k}$, y el logaritmo pregunta justo ese exponente.`)},
+ ()=>{const a=R(2,6),b=R(1,9);return Q(`Si $f(x)=${a}x+${b}$, ¿cuál es $f^{-1}(x)$?`,`$\\frac{x-${b}}{${a}}$`,[`$\\frac{1}{${a}x+${b}}$`,`$${a}x-${b}$`,`$\\frac{x+${b}}{${a}}$`],`Despeja $x$ en $y=${a}x+${b}$: $x=\\frac{y-${b}}{${a}}$. La inversa no es el recíproco.`)}
+];
+const gCal=[
+ ()=>{const a=R(1,5),n=R(2,4),k=R(1,3),v=a*n*k**(n-1);return Q(`Si $f(x)=${a===1?'':a}x^{${n}}$, ¿cuánto vale $f'(${k})$?`,v,near(v),`$f'(x)=${a*n}x^{${n-1}}$, así que $f'(${k})=${a*n}\\cdot${k}^{${n-1}}=${v}$.`)},
+ ()=>{const a=2*R(1,4),k=R(1,5);return Q(`Calcula $\\int_0^{${k}} ${a}x\\,dx$`,a*k*k/2,near(a*k*k/2),`Una primitiva es $\\frac{${a}}{2}x^2=${a/2}x^2$; evaluada en $[0,${k}]$ da $${a/2}\\cdot${k*k}=${a*k*k/2}$.`)}
+];
+
+/* ---------- Bancos fijos: [pregunta, correcta, [incorrectas], explicación] ---------- */
+const B=(arr)=>arr.map(([q,ok,bad,ex])=>()=>Q(q,ok,bad,ex));
+const bFun=B([
+ ['¿Cuánto vale $\\sin\\frac{\\pi}{6}$?','$\\frac12$',['$\\frac{\\sqrt3}{2}$','$\\frac{\\sqrt2}{2}$','$1$'],'En el triángulo 30-60-90 el cateto opuesto a 30° mide la mitad de la hipotenusa.'],
+ ['Periodo de $\\sin(2x)$','$\\pi$',['$2\\pi$','$4\\pi$','$\\frac{\\pi}{2}$'],'Si $\\sin x$ tiene periodo $2\\pi$, entonces $\\sin(bx)$ tiene periodo $\\frac{2\\pi}{b}$.'],
+ ['Dominio de $\\ln x$ en los reales','$x>0$',['$x\\ge0$','$\\mathbb{R}$','$x\\neq0$'],'$e^y$ siempre es positivo, así que solo los $x>0$ tienen logaritmo.'],
+ ['$\\log(ab)$ es igual a','$\\log a+\\log b$',['$\\log a\\cdot\\log b$','$\\log(a+b)$','$a\\log b$'],'Los logaritmos convierten productos en sumas: $e^{u}e^{v}=e^{u+v}$.'],
+ ['Para todo $x$: $\\sin^2x+\\cos^2x=$','$1$',['$0$','$2\\sin x\\cos x$','$\\tan x$'],'Es Pitágoras en la circunferencia unidad: el punto $(\\cos x,\\sin x)$ está a distancia 1 del origen.'],
+ ['Si $f(x)=x^2$ y $g(x)=x+1$, $(f\\circ g)(x)=$','$(x+1)^2$',['$x^2+1$','$x^3+x^2$','$x^2+x+1$'],'$f\\circ g$ aplica primero $g$ y luego $f$: $f(g(x))=(x+1)^2$.'],
+ ['$\\tan\\frac{\\pi}{4}$','$1$',['$0$','$\\sqrt3$','No existe'],'A 45° seno y coseno coinciden, y su cociente es 1.']
+]);
+const bCal=B([
+ ['$\\lim_{x\\to0}\\frac{\\sin x}{x}$','$1$',['$0$','$\\infty$','No existe'],'Geométricamente $\\cos x\\le\\frac{\\sin x}{x}\\le1$ cerca de 0; por el teorema del sándwich el límite es 1.'],
+ ['$\\frac{d}{dx}e^{x^2}$','$2x\\,e^{x^2}$',['$e^{x^2}$','$x^2e^{x^2-1}$','$e^{2x}$'],'Regla de la cadena: derivada de fuera evaluada dentro, por la derivada de dentro ($2x$).'],
+ ['$\\int\\frac{1}{x}\\,dx$','$\\ln|x|+C$',['$\\frac{x^0}{0}+C$','$-\\frac{1}{x^2}+C$','$\\ln x^2+C$'],'La regla de potencias falla con $n=-1$; aparece el logaritmo, con valor absoluto para cubrir $x<0$.'],
+ ['$\\lim_{n\\to\\infty}\\left(1+\\frac1n\\right)^n$','$e$',['$1$','$\\infty$','$0$'],'Es una de las definiciones del número $e\\approx2.718$: interés compuesto continuo.'],
+ ['$\\frac{d}{dx}(x\\ln x)$','$\\ln x+1$',['$\\frac1x$','$\\ln x$','$x+\\frac1x$'],'Regla del producto: $1\\cdot\\ln x+x\\cdot\\frac1x$.'],
+ ['$\\int_0^{\\pi}\\sin x\\,dx$','$2$',['$0$','$1$','$\\pi$'],'$[-\\cos x]_0^{\\pi}=1-(-1)=2$.']
+]);
+const bLin=B([
+ ['$\\det\\begin{pmatrix}2&1\\\\1&3\\end{pmatrix}$','$5$',['$7$','$6$','$1$'],'$ad-bc=6-1=5$.'],
+ ['Rango de $\\begin{pmatrix}1&2\\\\2&4\\end{pmatrix}$','$1$',['$2$','$0$','$4$'],'La segunda fila es el doble de la primera: solo hay una dirección independiente.'],
+ ['Una aplicación lineal $T:\\mathbb{R}^5\\to\\mathbb{R}^3$ es sobreyectiva. $\\dim\\ker T=$','$2$',['$3$','$5$','$0$'],'Rango-nulidad: $\\dim\\ker T+\\operatorname{rg}T=5$, y el rango es 3.'],
+ ['Dimensión del espacio de matrices simétricas $3\\times3$','$6$',['$9$','$3$','$5$'],'Basta elegir la diagonal (3) y el triángulo superior (3): $\\frac{n(n+1)}{2}=6$.'],
+ ['Si $\\det A=0$ ($A$ cuadrada), entonces','$Ax=0$ tiene soluciones no nulas',['$A$ es la matriz nula','$A$ tiene todos sus autovalores nulos','$A^{-1}=A^T$'],'Determinante cero equivale a núcleo no trivial: $A$ no es inyectiva.'],
+ ['La traza de una matriz cuadrada es igual a','la suma de sus autovalores (con multiplicidad)',['el producto de sus autovalores','su rango','la suma de sus valores singulares'],'La traza es el coeficiente de $\\lambda^{n-1}$ del polinomio característico (cambiado de signo): suma de raíces. El producto es el determinante.'],
+ ['Una matriz ortogonal $Q$ cumple','$Q^TQ=I$ y $\\det Q=\\pm1$',['$Q^2=I$','$Q=Q^T$','$\\det Q=0$'],'Las columnas son ortonormales; como $\\det(Q^TQ)=(\\det Q)^2=1$, el determinante es $\\pm1$.'],
+ ['Toda matriz real simétrica','es diagonalizable mediante una base ortonormal',['es invertible','tiene autovalores complejos no reales','es nilpotente'],'Teorema espectral: autovalores reales y autovectores ortogonales.']
+]);
+const bLog=B([
+ ['Negación de $\\forall\\varepsilon>0\\ \\exists\\delta>0: P(\\varepsilon,\\delta)$','$\\exists\\varepsilon>0\\ \\forall\\delta>0: \\neg P$',['$\\forall\\varepsilon>0\\ \\exists\\delta>0: \\neg P$','$\\exists\\varepsilon\\le0\\ \\forall\\delta\\le0: P$','$\\forall\\varepsilon>0\\ \\forall\\delta>0: \\neg P$'],'Cada cuantificador cambia ($\\forall\\leftrightarrow\\exists$) y se niega la propiedad; los dominios $\\varepsilon>0$ se mantienen.'],
+ ['El contrarrecíproco de $P\\Rightarrow Q$ es','$\\neg Q\\Rightarrow\\neg P$',['$Q\\Rightarrow P$','$\\neg P\\Rightarrow\\neg Q$','$P\\wedge\\neg Q$'],'Es lógicamente equivalente a la original. $Q\\Rightarrow P$ es el recíproco, que en general no lo es.'],
+ ['Si $|A|=4$, ¿cuántos elementos tiene $\\mathcal{P}(A)$?','$16$',['$8$','$4$','$24$'],'Cada elemento está o no está en un subconjunto: $2^4=16$.'],
+ ['¿Qué conjunto NO es numerable?','$\\mathbb{R}$',['$\\mathbb{Q}$','$\\mathbb{Z}\\times\\mathbb{Z}$','los polinomios con coeficientes enteros'],'El argumento diagonal de Cantor muestra que ninguna lista agota los reales de $(0,1)$.'],
+ ['Si $g\\circ f$ es inyectiva, entonces necesariamente','$f$ es inyectiva',['$g$ es inyectiva','ambas son biyectivas','$f$ es sobreyectiva'],'Si $f(a)=f(b)$, entonces $g(f(a))=g(f(b))$ y por inyectividad de $g\\circ f$, $a=b$. Para $g$ no se puede concluir.'],
+ ['Una demostración por inducción de $P(n)$ para $n\\ge1$ necesita','$P(1)$ y $P(n)\\Rightarrow P(n+1)$',['$P(1)$ y $P(2)$','$P(n)$ para $n$ grande','$P(n+1)\\Rightarrow P(n)$'],'Caso base más paso inductivo: el dominó cae entero.'],
+ ['En un grupo de 13 personas siempre hay dos que','nacieron el mismo mes',['cumplen años el mismo día','tienen la misma edad','nacieron el mismo año'],'Principio del palomar: 13 personas en 12 meses.'],
+ ['¿Qué relación es de equivalencia en $\\mathbb{Z}$?','$a\\sim b \\iff 5\\mid(a-b)$',['$a\\sim b\\iff a\\le b$','$a\\sim b\\iff a\\mid b$','$a\\sim b\\iff |a-b|=1$'],'Congruencia módulo 5: reflexiva, simétrica y transitiva. Las otras fallan la simetría o la reflexividad.']
+]);
+const bAna=B([
+ ['La serie $\\sum_{n\\ge1}\\frac1n$','diverge',['converge a $\\ln 2$','converge a $\\frac{\\pi^2}{6}$','converge a $e$'],'Agrupando $\\frac13+\\frac14>\\frac12$, $\\frac15+\\dots+\\frac18>\\frac12$, … la suma crece sin límite. $\\frac{\\pi^2}{6}$ es $\\sum\\frac1{n^2}$.'],
+ ['Bolzano–Weierstrass: toda sucesión acotada en $\\mathbb{R}$','tiene una subsucesión convergente',['converge','es de Cauchy','es monótona'],'$(-1)^n$ es acotada y no converge, pero tiene subsucesiones constantes.'],
+ ['Una función continua en $[a,b]$ es siempre','uniformemente continua',['derivable','monótona','lipschitziana'],'Teorema de Heine–Cantor: la compacidad del intervalo da el $\\delta$ uniforme. $\\sqrt x$ en $[0,1]$ no es lipschitziana.'],
+ ['$f_n(x)=x^n$ en $[0,1]$ converge','puntualmente pero no uniformemente',['uniformemente a 0','uniformemente a una función continua','en ningún punto'],'El límite vale 0 en $[0,1)$ y 1 en $x=1$: es discontinuo, y el límite uniforme de continuas sería continuo.'],
+ ['$\\sup\\{1-\\frac1n: n\\in\\mathbb{N}\\}$','$1$, sin ser máximo',['$1$, y es máximo','$0$','no existe'],'Los términos se acercan a 1 tanto como se quiera, pero ninguno lo alcanza.'],
+ ['¿Qué afirmación es verdadera?','derivable $\\Rightarrow$ continua, pero no al revés',['continua $\\Rightarrow$ derivable','son equivalentes','ninguna implica la otra'],'$|x|$ es continua y no derivable en 0. Weierstrass construyó funciones continuas no derivables en ningún punto.'],
+ ['¿Qué espacio NO es completo?','$\\mathbb{Q}$ con $|\\cdot|$',['$\\mathbb{R}$','$[0,1]$','$\\mathbb{R}^n$'],'Las aproximaciones decimales de $\\sqrt2$ forman una sucesión de Cauchy en $\\mathbb{Q}$ sin límite en $\\mathbb{Q}$.'],
+ ['Radio de convergencia de $\\sum\\frac{x^n}{n!}$','$\\infty$',['$1$','$0$','$e$'],'Criterio del cociente: $\\frac{|x|}{n+1}\\to0$ para todo $x$. Es la serie de $e^x$.']
+]);
+const bAlg=B([
+ ['El grupo no abeliano más pequeño tiene orden','$6$',['$4$','$8$','$3$'],'Es $S_3$. Todo grupo de orden $\\le5$ es abeliano (órdenes primos o 4).'],
+ ['Teorema de Lagrange: si $H\\le G$ finito, entonces','$|H|$ divide a $|G|$',['$|G|$ divide a $|H|$','$H$ es normal','para cada divisor $d$ hay un subgrupo de orden $d$'],'Las clases laterales de $H$ particionan $G$ y todas tienen $|H|$ elementos. El recíproco falla: $A_4$ no tiene subgrupo de orden 6.'],
+ ['¿Qué isomorfismo es cierto?','$\\mathbb{Z}/6\\cong\\mathbb{Z}/2\\times\\mathbb{Z}/3$',['$\\mathbb{Z}/4\\cong\\mathbb{Z}/2\\times\\mathbb{Z}/2$','$\\mathbb{Z}/8\\cong\\mathbb{Z}/2\\times\\mathbb{Z}/4$','$\\mathbb{Z}/9\\cong\\mathbb{Z}/3\\times\\mathbb{Z}/3$'],'Teorema chino del resto: vale cuando los factores son coprimos. $\\mathbb{Z}/4$ tiene un elemento de orden 4; $\\mathbb{Z}/2\\times\\mathbb{Z}/2$ no.'],
+ ['Número de unidades de $\\mathbb{Z}/12$','$4$',['$6$','$11$','$5$'],'Son los coprimos con 12: $1,5,7,11$. Es $\\varphi(12)=4$.'],
+ ['El núcleo de un homomorfismo de grupos es siempre','un subgrupo normal',['trivial','el grupo entero','abeliano'],'Si $\\varphi(k)=e$, entonces $\\varphi(gkg^{-1})=\\varphi(g)\\varphi(g)^{-1}=e$.'],
+ ['¿Qué anillo NO es un dominio de ideales principales?','$\\mathbb{Z}[x]$',['$\\mathbb{Z}$','$\\mathbb{Q}[x]$','$\\mathbb{Z}[i]$'],'El ideal $(2,x)$ no está generado por un solo elemento.'],
+ ['Si $p(x)$ es irreducible de grado $n$ sobre $\\mathbb{F}_p$, $\\mathbb{F}_p[x]/(p(x))$ tiene','$p^n$ elementos y es un cuerpo',['$pn$ elementos','$n^p$ elementos','infinitos elementos'],'Es un $\\mathbb{F}_p$-espacio vectorial de dimensión $n$, y el cociente por un irreducible es un cuerpo.'],
+ ['Grupo de Galois de $\\mathbb{Q}(\\sqrt2,\\sqrt3)/\\mathbb{Q}$','$\\mathbb{Z}/2\\times\\mathbb{Z}/2$',['$\\mathbb{Z}/4$','$S_3$','$\\mathbb{Z}/2$'],'Hay 4 automorfismos ($\\sqrt2\\mapsto\\pm\\sqrt2$, $\\sqrt3\\mapsto\\pm\\sqrt3$) y cada uno tiene orden $\\le2$.']
+]);
+const bTop=B([
+ ['En $\\mathbb{R}^n$, un conjunto es compacto si y solo si','es cerrado y acotado',['es cerrado','es acotado','es conexo'],'Teorema de Heine–Borel. En espacios métricos generales no basta: la bola unidad cerrada de $\\ell^2$ no es compacta.'],
+ ['$\\oint_{|z|=1}\\frac{dz}{z}$','$2\\pi i$',['$0$','$2\\pi$','$i$'],'Con $z=e^{it}$: $\\int_0^{2\\pi}\\frac{ie^{it}}{e^{it}}dt=2\\pi i$. Cauchy no da 0 porque $\\frac1z$ no es holomorfa en 0.'],
+ ['Liouville: una función entera y acotada es','constante',['un polinomio de grado 1','periódica','cero'],'Las estimaciones de Cauchy dan $|f\'(z)|\\le\\frac{M}{R}\\to0$. Consecuencia: el teorema fundamental del álgebra.'],
+ ['Residuo de $\\frac{1}{z^2+1}$ en $z=i$','$\\frac{1}{2i}$',['$\\frac{1}{i}$','$2i$','$0$'],'Polo simple: $\\lim_{z\\to i}\\frac{z-i}{(z-i)(z+i)}=\\frac{1}{2i}$. Con esto, $\\int_{-\\infty}^{\\infty}\\frac{dx}{1+x^2}=2\\pi i\\cdot\\frac1{2i}=\\pi$.'],
+ ['Grupo fundamental de la circunferencia $S^1$','$\\mathbb{Z}$',['trivial','$\\mathbb{Z}/2$','$\\mathbb{Z}\\times\\mathbb{Z}$'],'Un lazo se clasifica por su número de vueltas; se prueba con el recubrimiento $\\mathbb{R}\\to S^1$.'],
+ ['La curva seno del topólogo es','conexa pero no conexa por caminos',['conexa por caminos','no conexa','compacta y no conexa'],'Ningún camino llega desde la gráfica de $\\sin(1/x)$ al segmento vertical, aunque la clausura es conexa.'],
+ ['La imagen continua de un compacto es','compacta',['cerrada en cualquier espacio','abierta','conexa'],'Un recubrimiento abierto de $f(K)$ se tira hacia atrás por $f$ y se extrae un subrecubrimiento finito.'],
+ ['La función $e^z$ en $\\mathbb{C}$','nunca vale 0',['tiene un cero en $z=i\\pi$','es acotada','es inyectiva'],'$|e^{x+iy}|=e^x>0$. Además es periódica de periodo $2\\pi i$, así que no es inyectiva.']
+]);
+const bPhd=B([
+ ['Medida de Lebesgue de $\\mathbb{Q}$','$0$',['$1$','$\\infty$','no es medible'],'Todo conjunto numerable tiene medida 0: cubre el $k$-ésimo racional con un intervalo de longitud $\\varepsilon/2^k$.'],
+ ['El conjunto de Cantor es','no numerable y de medida 0',['numerable y de medida 0','no numerable y de medida positiva','numerable y denso'],'Se quita longitud total $\\sum\\frac{2^{n-1}}{3^n}=1$, pero sus puntos corresponden a sucesiones de 0 y 2 en base 3.'],
+ ['El teorema de convergencia dominada exige','$|f_n|\\le g$ con $g$ integrable',['$f_n$ monótona creciente','$f_n$ continuas','convergencia uniforme'],'Sin dominación falla: $f_n=n\\,\\mathbf 1_{(0,1/n)}\\to0$ en casi todo punto pero $\\int f_n=1$.'],
+ ['¿Para qué $p$ es $L^p$ un espacio de Hilbert?','solo $p=2$',['todo $p\\ge1$','$p=1$ y $p=\\infty$','ningún $p$'],'Solo para $p=2$ la norma cumple la ley del paralelogramo, que caracteriza a las normas que vienen de un producto escalar.'],
+ ['El principio de acotación uniforme (Banach–Steinhaus) se deduce de','el teorema de categoría de Baire',['el lema de Zorn','el teorema de Tychonoff','la desigualdad de Hölder'],'Un espacio de Banach no es unión numerable de cerrados de interior vacío; Hahn–Banach, en cambio, usa Zorn.'],
+ ['Grupo de homología $H_1$ del toro $T^2$','$\\mathbb{Z}^2$',['$\\mathbb{Z}$','$0$','$\\mathbb{Z}/2$'],'Generado por el meridiano y el paralelo. Como $\\pi_1(T^2)=\\mathbb{Z}^2$ es abeliano, coincide con su abelianizado.'],
+ ['Característica de Euler de una superficie orientable cerrada de género $g$','$2-2g$',['$2g$','$2+g$','$1-g$'],'Esfera: 2. Toro: 0. Cada asa resta 2. Por Gauss–Bonnet, $\\int K\\,dA=2\\pi\\chi$.'],
+ ['Un operador compacto y autoadjunto en un Hilbert separable','admite una base ortonormal de autovectores',['tiene espectro vacío','es de rango finito','es unitario'],'Teorema espectral para operadores compactos; los autovalores no nulos solo pueden acumularse en 0.'],
+ ['Plancherel: la transformada de Fourier en $L^2(\\mathbb{R})$ es','unitaria',['nilpotente','compacta','no acotada'],'Se extiende desde $L^1\\cap L^2$ conservando la norma, con inversa la transformada conjugada.'],
+ ['Teorema de representación de Riesz: el dual de un Hilbert $H$ es','isométricamente (anti)isomorfo a $H$',['trivial','$L^1$','estrictamente mayor que $H$'],'Cada funcional continuo es $x\\mapsto\\langle x,y\\rangle$ para un único $y$, con $\\|f\\|=\\|y\\|$.']
+]);
+
+/* ---------- Mundos ---------- */
+const W=[
+ {n:'Aritmética',d:'Cálculo mental, fracciones, porcentajes',c:'#ff5a36',g:[...gArit]},
+ {n:'Álgebra',d:'Ecuaciones, factorización, potencias',c:'#ff8a1f',g:[...gAlg]},
+ {n:'Funciones y trigonometría',d:'Logaritmos, inversas, círculo unidad',c:'#f2b705',g:[...gFun,...bFun]},
+ {n:'Cálculo',d:'Límites, derivadas, integrales',c:'#2bb673',g:[...gCal,...bCal]},
+ {n:'Álgebra lineal',d:'Matrices, autovalores, rango',c:'#17a7b8',g:bLin},
+ {n:'Lógica y demostración',d:'Cuantificadores, inducción, Cantor',c:'#2f7de1',g:bLog},
+ {n:'Análisis real',d:'Sucesiones, series, continuidad',c:'#4a5be6',g:bAna},
+ {n:'Álgebra abstracta',d:'Grupos, anillos, Galois',c:'#8c4de0',g:bAlg},
+ {n:'Topología y análisis complejo',d:'Compacidad, residuos, π₁',c:'#d6408f',g:bTop},
+ {n:'Doctorado',d:'Medida, análisis funcional, homología',c:'#14213d',g:bPhd}
+];
+const RANKS=[[1,'Aprendiz'],[3,'Calculista'],[6,'Algebrista'],[10,'Analista'],[15,'Demostrador/a'],[20,'Topólogo/a'],[26,'Investigador/a'],[33,'Doctor/a en matemáticas']];
+
+/* ---------- Estado ---------- */
+const KEY='ascenso-mat-v1';
+let S={xp:0,streak:0,last:'',day:'',dxp:0,stars:{},jump:-1,sound:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const ymd=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const today=()=>ymd(new Date());
+const yday=()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(d)};
+if(S.day!==today()){S.day=today();S.dxp=0}
+if(S.last&&S.last!==today()&&S.last!==yday())S.streak=0;
+const need=l=>100+(l-1)*40;
+function lvlInfo(){let l=1,x=S.xp;while(x>=need(l)){x-=need(l);l++}return{l,x,n:need(l)}}
+const rankOf=l=>RANKS.filter(r=>l>=r[0]).pop()[1];
+const unlocked=i=>i===0||i<=S.jump||(S.stars[i-1]||0)>=1;
+
+function hud(){
+ const {l,x,n}=lvlInfo();
+ $('#lvl').textContent=l;$('#rank').textContent=rankOf(l);
+ $('#xptxt').textContent=`${x} / ${n} XP · total ${S.xp}`;
+ $('#xpbar').style.width=(x/n*100)+'%';
+ $('#streak').textContent=S.streak;
+ const g=Math.min(S.dxp/60,1);$('#goal').style.strokeDashoffset=113.1*(1-g);$('#goaltxt').textContent=Math.min(S.dxp,60);
+ $('#wave').style.opacity=S.sound?1:.15;
+}
+const star=(on)=>`<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="${on?'#ffc93c':'var(--lock)'}" stroke="${on?'#d99a00':'none'}" stroke-width="1"/></svg>`;
+function drawPath(){
+ let nextSet=false;
+ $('#path').innerHTML=W.map((w,i)=>{
+  const u=unlocked(i),st=S.stars[i]||0;let cls=u?'':'locked';
+  if(u&&st===0&&!nextSet){cls+=' next';nextSet=true}
+  return `<div class="node ${cls}" style="--c:${w.c}"><button class="orb" data-w="${i}" aria-label="${w.n}">${u?i+1:'<svg viewBox="0 0 24 24" width="28" height="28"><rect x="5" y="11" width="14" height="10" rx="2" fill="#fff"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="#fff" stroke-width="2.5" fill="none"/></svg>'}</button><div class="meta"><b>${w.n}</b><small>${u?w.d:'Bloqueado · pulsa para el examen de salto'}</small><div class="stars">${[1,2,3].map(k=>star(st>=k)).join('')}</div></div></div>`}).join('');
+}
+
+/* ---------- Sonido ---------- */
+let ac;
+function beep(f,d=.12,t='sine',v=.15,delay=0){if(!S.sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+delay;o.type=t;o.frequency.setValueAtTime(f,s);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sGood=c=>{const b=523*Math.pow(1.06,Math.min(c,12));beep(b,.1,'triangle');beep(b*1.5,.18,'triangle',.12,.08)};
+const sBad=()=>{beep(200,.2,'sawtooth',.08);beep(150,.25,'sawtooth',.08,.1)};
+const sWin=()=>[523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.14,i*.11));
+
+/* ---------- Confeti ---------- */
+const cv=$('#fx'),cx=cv.getContext('2d');let P=[],raf=0;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(x,y,n){if(RM)return;cv.width=innerWidth;cv.height=innerHeight;const cols=['#ff5a36','#ffc93c','#1fb57a','#2f7de1','#d6408f'];for(let i=0;i<n;i++)P.push({x,y,vx:(Math.random()-.5)*12,vy:-Math.random()*12-3,r:R(4,8),c:cols[R(0,4)],a:Math.random()*6,l:R(50,90)});if(!raf)raf=requestAnimationFrame(tick)}
+function tick(){cx.clearRect(0,0,cv.width,cv.height);P=P.filter(p=>p.l-->0);for(const p of P){p.vy+=.4;p.x+=p.vx;p.y+=p.vy;p.a+=.2;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);cx.restore()}raf=P.length?requestAnimationFrame(tick):0}
+function toast(t){const e=$('#toast');e.innerHTML=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function floatGain(el,t){const r=el.getBoundingClientRect(),g=document.createElement('div');g.className='gain';g.textContent=t;g.style.left=(r.right-90)+'px';g.style.top=(r.top-10)+'px';document.body.appendChild(g);setTimeout(()=>g.remove(),1000)}
+
+/* ---------- XP ---------- */
+function addXP(n){
+ const before=lvlInfo().l;S.xp+=n;S.dxp+=n;
+ if(S.last!==today()){S.streak=S.last===yday()?S.streak+1:1;S.last=today();toast(`Racha de ${S.streak} día${S.streak>1?'s':''}. Sigue así.`)}
+ const after=lvlInfo().l;
+ if(after>before){sWin();burst(innerWidth/2,innerHeight/3,140);toast(`Nivel ${after}: ${rankOf(after)}`)}
+ if(S.dxp>=60&&S.dxp-n<60){toast('Meta diaria cumplida');burst(innerWidth-60,60,60)}
+ save();hud();
+}
+
+/* ---------- Partida ---------- */
+let G=null;
+const render=el=>{try{renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false})}catch(e){}};
+function start(wi,mode){
+ let pool;
+ if(mode==='rapid'){pool=Array.from({length:10},()=>gArit[R(0,gArit.length-1)])}
+ else{const g=W[wi].g;pool=[];const s=shuf(g);for(let i=0;i<8;i++)pool.push(s[i%s.length]);}
+ G={wi,mode,qs:pool.map(f=>f()),i:0,ok:0,combo:0,best:0,xp:0,locked:false};
+ $('#ov').classList.add('on');document.body.style.overflow='hidden';show();
+}
+function show(){
+ const q=G.qs[G.i];G.locked=false;
+ const opts=shuf([q.ok,...q.bad.filter(b=>b!==q.ok).slice(0,3)]);q.opts=opts;
+ const tag=G.mode==='rapid'?'Ronda relámpago':`${W[G.wi].n}${G.mode==='jump'?' · examen de salto':''}`;
+ $('#qb').innerHTML=`<div class="tag">${tag} · pregunta ${G.i+1} de ${G.qs.length}</div><div class="qt">${q.q}</div><div class="opts">${opts.map((o,k)=>`<button class="op" data-k="${k}"><kbd>${k+1}</kbd><span>${o}</span></button>`).join('')}</div>`;
+ render($('#qb'));
+ $('#prog').style.width=(G.i/G.qs.length*100)+'%';
+ $('#combo').textContent=G.combo>1?`x${Math.min(G.combo,4)} combo`:'';
+ $('#fb').className='fb';
+}
+function answer(k){
+ if(!G||G.locked)return;G.locked=true;
+ const q=G.qs[G.i],btns=[...document.querySelectorAll('.op')],right=q.opts[k]===q.ok;
+ btns.forEach((b,j)=>{b.disabled=true;if(q.opts[j]===q.ok)b.classList.add('ok')});
+ if(right){
+  G.ok++;G.combo++;G.best=Math.max(G.best,G.combo);
+  const m=Math.min(G.combo,4),gain=10*m;G.xp+=gain;addXP(gain);
+  sGood(G.combo);const r=btns[k].getBoundingClientRect();burst(r.left+r.width/2,r.top,18+G.combo*6);floatGain(btns[k],`+${gain} XP`);
+  const c=$('#combo');c.textContent=G.combo>1?`x${m} combo`:'';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');
+  const cheers=['¡Correcto!','¡Exacto!','¡Brillante!','¡Imparable!','¡Modo genio!'];
+  $('#fbh').textContent=cheers[Math.min(G.combo-1,4)];$('#fb').className='fb on good';
+ }else{
+  G.combo=0;btns[k].classList.add('no');sBad();$('#combo').textContent='';
+  $('#fbh').textContent='Casi. Así se razona:';$('#fb').className='fb on bad';
+ }
+ $('#fbp').innerHTML=q.ex;render($('#fbp'));
+ $('#next').textContent=G.i===G.qs.length-1?'Ver resultado':'Siguiente';$('#next').focus();
+}
+function next(){
+ if(!G)return;$('#fb').className='fb';
+ if(G.i<G.qs.length-1){G.i++;show();return}
+ finish();
+}
+function finish(){
+ const n=G.qs.length,r=G.ok/n;
+ const st=r===1?3:r>=.85?2:r>=.6?1:0;
+ let msg='',extra=0;
+ if(G.mode!=='rapid'){
+  const prev=S.stars[G.wi]||0;
+  if(st>prev){S.stars[G.wi]=st}
+  if(G.mode==='jump'&&G.ok>=7){S.jump=Math.max(S.jump,G.wi);S.stars[G.wi]=Math.max(S.stars[G.wi]||0,1);msg=`Salto superado: ${W[G.wi].n} y todo lo anterior desbloqueado.`}
+  else if(G.mode==='jump')msg='Necesitas 7 de 8 para el salto. Repasa las explicaciones y vuelve a intentarlo.';
+  else if(st>=1&&prev===0&&G.wi<W.length-1)msg=`Has desbloqueado ${W[G.wi+1].n}.`;
+  else if(st===0)msg='Con 5 de 8 ganas la primera estrella. Las explicaciones son tu mejor arma.';
+ }
+ if(r===1){extra=25;addXP(extra)}
+ save();
+ $('#prog').style.width='100%';$('#combo').textContent='';
+ $('#qb').innerHTML=`<div class="end"><div class="tag">${G.mode==='rapid'?'Ronda relámpago':W[G.wi].n}</div><h2>${r===1?'Sesión perfecta':r>=.6?'Buen trabajo':'Sigue entrenando'}</h2><p>${msg}</p>
+ ${G.mode==='rapid'?'':`<div class="bigstars">${[1,2,3].map((k,i)=>star(st>=k).replace('<svg','<svg style="animation-delay:'+(i*.15)+'s"')).join('')}</div>`}
+ <div class="stats"><div class="stat"><b>${G.ok}/${n}</b><small>aciertos</small></div><div class="stat"><b>+${G.xp+extra}</b><small>XP${extra?' (incl. bonus perfecto)':''}</small></div><div class="stat"><b>x${Math.min(G.best,4)}</b><small>mejor combo (${G.best} seguidos)</small></div></div>
+ <div class="quick" style="justify-content:center"><button class="btn" id="again">Otra vez</button><button class="btn alt" id="home">Volver al camino</button></div></div>`;
+ if(st>=1||G.mode==='rapid'&&r>=.8){sWin();burst(innerWidth/2,innerHeight/3,120)}
+ $('#again').onclick=()=>start(G.wi,G.mode);
+ $('#home').onclick=close;
+}
+function close(){G=null;$('#ov').classList.remove('on');$('#fb').className='fb';document.body.style.overflow='';drawPath();hud()}
+
+/* ---------- Eventos ---------- */
+$('#path').addEventListener('click',e=>{const b=e.target.closest('.orb');if(!b)return;const i=+b.dataset.w;start(i,unlocked(i)?'normal':'jump')});
+$('#qb').addEventListener('click',e=>{const b=e.target.closest('.op');if(b)answer(+b.dataset.k)});
+$('#next').onclick=next;$('#quit').onclick=close;
+$('#snd').onclick=()=>{S.sound=!S.sound;save();hud();beep(660)};
+$('#cont').onclick=()=>{let i=0;for(let k=0;k<W.length;k++)if(unlocked(k)&&(S.stars[k]||0)<3){i=k;if(!(S.stars[k]>=1))break}start(i,'normal')};
+$('#rapid').onclick=()=>$('#gym').scrollIntoView({behavior:'smooth'});
+
+/* ---------- Gimnasio mental ---------- */
+const pick=a=>a[R(0,a.length-1)];
+const D=[
+ {id:'tab',n:'Tablas',d:'Del 2×2 al 25×12',c:'#ff5a36',tip:'Memoriza los productos difíciles: 6×7, 7×8, 8×9…',g:l=>{const a=l<=1?R(2,9):l===2?R(2,12):l===3?R(11,19):R(12,25),b=l<=1?R(2,9):l===2?R(2,12):l===3?R(2,9):R(3,12);return[`${a} × ${b}`,a*b]}},
+ {id:'sum',n:'Sumas y restas',d:'De dos a tres cifras',c:'#ff8a1f',tip:'Suma de izquierda a derecha: 47+38 = 70+15 = 85.',g:l=>{if(l===1){const a=R(10,99),b=R(10,99);return[`${a} + ${b}`,a+b]}if(l===2){const a=R(20,99),b=R(10,a);return Math.random()<.5?[`${a} − ${b}`,a-b]:[`${a} + ${b}`,a+b]}const a=R(100,999),b=l===3?R(10,99):R(100,999);if(Math.random()<.5)return[`${a} + ${b}`,a+b];const[x,y]=l<5?[Math.max(a,b),Math.min(a,b)]:[a,b];return[`${x} − ${y}`,x-y]}},
+ {id:'mul',n:'Multiplicar a lo grande',d:'Dos y tres cifras por una o dos',c:'#f2b705',tip:'Descompón: 47×6 = 40×6 + 7×6 = 240 + 42.',g:l=>{const a=l<=2?R(12,99):l===3?R(100,999):R(11,49),b=l<=3?R(2,9):R(11,29);return[`${a} × ${b}`,a*b]}},
+ {id:'div',n:'División exacta',d:'Las tablas al revés',c:'#2bb673',tip:'Piensa “¿qué por el divisor da esto?”.',g:l=>{const b=R(2,l<3?9:9+l*3),q=R(2,l<3?9:9+l*4);return[`${b*q} ÷ ${b}`,q]}},
+ {id:'sq',n:'Cuadrados y raíces',d:'Hasta 35² y sus raíces',c:'#17a7b8',tip:'(a±b)² = a² ± 2ab + b²: 29² = 900 − 60 + 1 = 841.',g:l=>{const n=R(2,[12,15,20,25,35][l-1]);return Math.random()<.6?[`${n}<sup>2</sup>`,n*n]:[`√${n*n}`,n]}},
+ {id:'pct',n:'Porcentajes',d:'El 15 % de lo que sea, al momento',c:'#2f7de1',tip:'El 15 % es el 10 % más la mitad del 10 %. Y x % de y = y % de x.',g:l=>{const P=[[10,50,25],[10,50,25,20,5],[10,20,5,15,75,1],[15,75,12.5,30,40,35],[12.5,15,35,45,65,2.5]][l-1],p=pick(P),p2=p*2,k=200/gcd(p2,200),n=R(1,l*3+3)*k;return[`${String(p).replace('.',',')} % de ${n}`,p*n/100]}},
+ {id:'frac',n:'Fracciones a decimal',d:'1/8 = 0,125 sin pensar',c:'#4a5be6',tip:'Sabe de memoria los octavos: 0,125 · 0,25 · 0,375 · 0,5 …',g:l=>{const b=pick([[2,4,5,10],[2,4,5,8,10,20],[4,8,20,25,40],[8,16,25,40,50],[16,32,40,80,125]][l-1]),a=R(1,l>=3?2*b-1:b-1);if(gcd(a,b)!==1&&Math.random()<.6)return D[6].g(l);return[`${a}/${b}`,+(a/b).toFixed(6)]}},
+ {id:'pow',n:'Potencias',d:'2¹⁰, 3⁵, 5⁴…',c:'#8c4de0',tip:'2¹⁰ = 1024 ≈ mil. Las potencias de 2 aparecen en todas partes.',g:l=>{const opts=[[2,1,8]],add=[[[3,1,4],[5,1,3]],[[2,1,10],[3,1,5],[5,1,4]],[[2,1,12],[3,1,6],[4,1,5],[6,1,3],[7,1,3]],[[2,1,16],[3,1,7],[11,1,3],[12,1,3],[13,1,3]]];for(let i=1;i<l;i++)opts.push(...add[i-1]);const[b,lo,hi]=pick(opts),e=R(lo,hi);return[`${b}<sup>${e}</sup>`,b**e]}},
+ {id:'trk',n:'Trucos de cálculo',d:'×5, ×11, ×25, ×9, ×99',c:'#d6408f',tip:'',g:l=>{const T=[['5','×5 = ×10 y dividir entre 2.',()=>R(12,l>2?998:98)],['11','×11 con dos cifras: separa y pon la suma en medio (53×11 = 583).',()=>R(12,99)],['25','×25 = ×100 y dividir entre 4.',()=>R(4,l>2?120:40)],['9','×9 = ×10 menos el número.',()=>R(12,l>2?999:99)],['99','×99 = ×100 menos el número.',()=>R(12,99)],['101','×101 con dos cifras: escribe el número dos veces (47×101 = 4747).',()=>R(12,99)]].slice(0,Math.min(2+l,6)),[m,tip,f]=pick(T),a=f();return[`${a} × ${m}`,a*+m,tip]}},
+ {id:'mix',n:'Mixto contrarreloj',d:'Todo mezclado: el examen final de fluidez',c:'#14213d',big:true,tip:'Cambiar de operación sin perder ritmo es la fluidez de verdad.',g:l=>pick(D.slice(0,9)).g(l)}
+];
+S.gym=S.gym||{};
+const fmt=n=>String(n).replace('.',',').replace('-','−');
+function drawDrills(){$('#drills').innerHTML=D.map((d,i)=>`<button class="dr${d.big?' big':''}" style="--c:${d.c}" data-d="${i}"><b>${d.n}</b><small>${d.d}</small><span class="rec">${S.gym[d.id]?'Récord: '+S.gym[d.id]+' en 60 s':'Sin récord aún'}</span></button>`).join('')}
+let Y=null;
+function gStart(i){
+ Y={i,d:D[i],lv:1,score:0,st:0,att:0,fails:[],inp:'',lock:false,end:performance.now()+60000};
+ $('#gy').classList.add('on');document.body.style.overflow='hidden';$('#gscore').textContent='0';
+ $('#gbody').innerHTML=`<div class="gq"><div class="tag">${Y.d.n}</div><div class="q" id="gqq"></div><div class="disp" id="gdisp"></div><div class="lv" id="glv"></div><div class="gtip" id="gtip"></div></div>
+ <div class="pad">${['7','8','9','4','5','6','1','2','3','−','0',','].map(k=>`<button data-k="${k}">${k}</button>`).join('')}<button class="fn" data-k="skip">Pasar</button><button class="fn" data-k="del" style="grid-column:span 2">Borrar</button></div>`;
+ gNext();Y.timer=setInterval(gTick,100);
+}
+function gNext(){const r=Y.d.g(Y.lv);Y.q=r[0];Y.a=r[1];Y.as=fmt(r[1]);Y.inp='';Y.lock=false;Y.t=performance.now();
+ $('#gqq').innerHTML=Y.q;$('#gdisp').textContent='';$('#gdisp').className='disp';
+ $('#glv').innerHTML=[1,2,3,4,5].map(k=>`<i class="${k<=Y.lv?'on':''}"></i>`).join('');
+ $('#gtip').textContent=r[2]||Y.d.tip;}
+function gTick(){const left=Y.end-performance.now();$('#gtime').style.width=Math.max(0,left/600)+'%';if(left<=0)gFinish()}
+function gKey(k){
+ if(!Y||Y.lock||Y.done)return;
+ if(k==='del'){Y.inp=Y.inp.slice(0,-1)}
+ else if(k==='skip'){return gWrong()}
+ else if(k==='−'){if(Y.inp==='')Y.inp='−';else return}
+ else if(k===','){if(Y.inp.includes(','))return;Y.inp+=Y.inp===''?'0,':','}
+ else Y.inp+=k;
+ $('#gdisp').textContent=Y.inp;
+ if(Y.inp===Y.as)gRight();
+ else if(Y.inp.length>=Y.as.length&&!Y.as.startsWith(Y.inp))gWrong();
+}
+function gRight(){Y.lock=true;Y.score++;Y.att++;Y.st++;$('#gscore').textContent=Y.score;$('#gdisp').className='disp ok';
+ if(Y.st%5===0&&Y.lv<5){Y.lv++;beep(880,.15,'triangle',.12,.05)}
+ addXP(2*Math.min(1+Math.floor(Y.st/5),3));sGood(Math.min(Y.st,12));
+ if(Y.st%10===0){const r=$('#gdisp').getBoundingClientRect();burst(r.left+r.width/2,r.top,40)}
+ setTimeout(()=>{if(Y&&!Y.done)gNext()},140)}
+function gWrong(){Y.lock=true;Y.att++;Y.st=0;Y.lv=Math.max(1,Y.lv-1);Y.fails.push([Y.q,Y.as]);sBad();
+ const e=$('#gdisp');e.className='disp no';e.textContent='= '+Y.as;
+ setTimeout(()=>{if(Y&&!Y.done)gNext()},900)}
+function gFinish(){
+ clearInterval(Y.timer);Y.done=true;const id=Y.d.id,prev=S.gym[id]||0,rec=Y.score>prev;
+ if(rec)S.gym[id]=Y.score;save();
+ const acc=Y.att?Math.round(Y.score/Y.att*100):0,avg=Y.score?(60/Y.score).toFixed(1).replace('.',','):'–';
+ $('#gtime').style.width='0';
+ $('#gbody').innerHTML=`<div class="gend"><div class="tag">${Y.d.n} · 60 segundos</div><h2>${Y.score}</h2><p style="margin:0 0 4px;font-weight:600">${rec?(prev?`¡Nuevo récord! Antes: ${prev}`:'Primer récord registrado'):`Récord: ${prev}`}</p>
+ <div class="stats"><div class="stat"><b>${acc}%</b><small>precisión</small></div><div class="stat"><b>${avg} s</b><small>por acierto</small></div><div class="stat"><b>${Y.lv}/5</b><small>nivel alcanzado</small></div></div>
+ ${Y.fails.length?`<p style="margin:0 0 8px;color:var(--mut)">Repasa estos:</p><div class="fails">${Y.fails.slice(-8).map(([q,a])=>`<div><span>${q}</span><b>${a}</b></div>`).join('')}</div>`:''}
+ <div class="quick" style="justify-content:center"><button class="btn" id="gagain">Otra vez</button><button class="btn alt" id="gback">Elegir otro</button></div></div>`;
+ if(rec){sWin();burst(innerWidth/2,innerHeight/3,130)}
+ $('#gagain').onclick=()=>gStart(Y.i);$('#gback').onclick=gClose;
+}
+function gClose(){if(Y)clearInterval(Y.timer);Y=null;$('#gy').classList.remove('on');document.body.style.overflow='';drawDrills();hud()}
+$('#drills').addEventListener('click',e=>{const b=e.target.closest('.dr');if(b)gStart(+b.dataset.d)});
+$('#gbody').addEventListener('pointerdown',e=>{const b=e.target.closest('.pad button');if(b){e.preventDefault();gKey(b.dataset.k)}});
+$('#gquit').onclick=gClose;
+document.addEventListener('keydown',e=>{if(!Y||Y.done){if(Y&&e.key==='Escape')gClose();return}
+ if(/^[0-9]$/.test(e.key))gKey(e.key);else if(e.key==='-')gKey('−');else if(e.key===','||e.key==='.')gKey(',');else if(e.key==='Backspace')gKey('del');else if(e.key==='Enter')gKey('skip');else if(e.key==='Escape')gClose();else return;e.preventDefault()});
+drawDrills();
+document.addEventListener('keydown',e=>{if(!G)return;if(e.key>='1'&&e.key<='4'&&!G.locked)answer(+e.key-1);else if(e.key==='Enter'&&G.locked&&$('#fb').classList.contains('on')){e.preventDefault();next()}else if(e.key==='Escape')close()});
+hud();drawPath();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
